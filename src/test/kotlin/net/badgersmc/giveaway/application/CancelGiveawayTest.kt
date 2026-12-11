@@ -36,13 +36,14 @@ class CancelGiveawayTest {
         val g = fixture(GiveawayState.ACTIVE)
         val repo = mockk<GiveawayRepository>(relaxed = true) {
             every { findById(giveawayId) } returns g
+            every { compareAndSetState(giveawayId, g.state, GiveawayState.CANCELLED) } returns true
         }
         val celebration = mockk<CelebrationBroadcaster>(relaxed = true)
 
         val result = CancelGiveaway(repo, celebration).invoke(giveawayId)
 
         assertEquals(CancelResult.Cancelled, result)
-        verify(exactly = 1) { repo.save(match { it.state == GiveawayState.CANCELLED }) }
+        verify(exactly = 1) { repo.compareAndSetState(giveawayId, GiveawayState.ACTIVE, GiveawayState.CANCELLED) }
         verify(exactly = 1) { celebration.notifyCancellation(match { it.state == GiveawayState.CANCELLED }) }
     }
 
@@ -51,6 +52,7 @@ class CancelGiveawayTest {
         val g = fixture(GiveawayState.SCHEDULED)
         val repo = mockk<GiveawayRepository>(relaxed = true) {
             every { findById(giveawayId) } returns g
+            every { compareAndSetState(giveawayId, g.state, GiveawayState.CANCELLED) } returns true
         }
         val celebration = mockk<CelebrationBroadcaster>(relaxed = true)
 
@@ -59,10 +61,22 @@ class CancelGiveawayTest {
     }
 
     @Test
+    fun `concurrent draw wins and cancellation sends no announcement`() {
+        val repo = mockk<GiveawayRepository> {
+            every { findById(giveawayId) } returns fixture(GiveawayState.ACTIVE)
+            every { compareAndSetState(giveawayId, GiveawayState.ACTIVE, GiveawayState.CANCELLED) } returns false
+        }
+        val celebration = mockk<CelebrationBroadcaster>(relaxed = true)
+        assertEquals(CancelResult.AlreadyFinal, CancelGiveaway(repo, celebration)(giveawayId))
+        verify(exactly = 0) { celebration.notifyCancellation(any()) }
+    }
+
+    @Test
     fun `cancelling a COMPLETED giveaway returns AlreadyFinal and does not transition`() {
         val g = fixture(GiveawayState.COMPLETED)
         val repo = mockk<GiveawayRepository>(relaxed = true) {
             every { findById(giveawayId) } returns g
+            every { compareAndSetState(giveawayId, g.state, GiveawayState.CANCELLED) } returns true
         }
         val celebration = mockk<CelebrationBroadcaster>(relaxed = true)
 

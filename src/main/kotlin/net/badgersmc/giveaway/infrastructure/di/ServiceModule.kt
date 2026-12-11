@@ -10,16 +10,16 @@ import net.badgersmc.giveaway.application.StartGiveawayFromTemplate
 import net.badgersmc.giveaway.domain.SeededRandomDraw
 import net.badgersmc.giveaway.domain.ports.CelebrationBroadcaster
 import net.badgersmc.giveaway.domain.ports.PlaceholderExpander
-import net.badgersmc.giveaway.domain.ports.WinnerRepository
 import net.badgersmc.giveaway.infrastructure.bukkit.BukkitClock
 import net.badgersmc.giveaway.infrastructure.bukkit.BukkitCommandExecutor
 import net.badgersmc.giveaway.infrastructure.bukkit.BukkitNameLookup
-import net.badgersmc.giveaway.infrastructure.bukkit.InMemoryWinnerRepository
+import net.badgersmc.giveaway.infrastructure.bukkit.BukkitDrawTask
 import net.badgersmc.giveaway.infrastructure.bukkit.NoOpCelebrationBroadcaster
 import net.badgersmc.giveaway.infrastructure.bukkit.NoOpPlaceholderExpander
 import net.badgersmc.giveaway.infrastructure.bukkit.PluginLoggerAdapter
 import net.badgersmc.giveaway.infrastructure.celebrate.BukkitCelebrationBroadcaster
 import net.badgersmc.giveaway.infrastructure.bukkit.GiveawayCommand
+import net.badgersmc.giveaway.infrastructure.bukkit.GiveawayRecoveryCommand
 import net.badgersmc.giveaway.infrastructure.config.TemplateLoader
 import net.badgersmc.giveaway.infrastructure.menus.AdminGiveawayMenu
 import net.badgersmc.giveaway.infrastructure.menus.ChatPromptListener
@@ -28,7 +28,7 @@ import net.badgersmc.giveaway.infrastructure.menus.ScheduleWizard
 import net.badgersmc.giveaway.infrastructure.papi.PlaceholderApiExpander
 import net.badgersmc.giveaway.infrastructure.persistence.ExposedEntryRepository
 import net.badgersmc.giveaway.infrastructure.persistence.ExposedGiveawayRepository
-import net.badgersmc.giveaway.infrastructure.persistence.ExposedWinnerRepository
+import net.badgersmc.giveaway.infrastructure.persistence.ExposedDrawJournal
 import net.badgersmc.giveaway.infrastructure.schedule.BukkitTickScheduler
 import net.badgersmc.nexus.scheduler.NexusScheduler
 import org.bukkit.plugin.java.JavaPlugin
@@ -52,7 +52,7 @@ class ServiceModule(private val plugin: JavaPlugin) {
     val logger = PluginLoggerAdapter(plugin.logger)
     val placeholders: PlaceholderExpander = PlaceholderApiExpander()
     val celebration: CelebrationBroadcaster = BukkitCelebrationBroadcaster(plugin)
-    val winners: WinnerRepository = ExposedWinnerRepository()
+    val journal = ExposedDrawJournal()
     val giveaways = ExposedGiveawayRepository()
     val entries = ExposedEntryRepository()
     val draw = SeededRandomDraw(System.nanoTime())
@@ -61,15 +61,14 @@ class ServiceModule(private val plugin: JavaPlugin) {
     val enterGiveaway = EnterGiveaway(giveaways, entries, clock)
     val listActive = ListActiveGiveaways(giveaways, entries, clock)
     val drawWinners = DrawWinners(
-        giveaways, entries, winners, draw,
-        nameLookup, placeholders, commands, celebration, logger, clock,
+        journal, draw, nameLookup, placeholders, commands, celebration, logger, clock, BukkitDrawTask(plugin),
     )
     val scheduleGiveaway = ScheduleGiveaway(giveaways, clock, celebration)
     val cancelGiveaway = CancelGiveaway(giveaways, celebration)
     val templates = TemplateLoader.load(plugin.dataFolder, plugin.javaClass.classLoader)
     val startFromTemplate = StartGiveawayFromTemplate(templates, scheduleGiveaway)
     val resumeGiveawaysOnStartup = ResumeGiveawaysOnStartup(
-        giveaways, { drawWinners.invoke(it) }, clock,
+        giveaways, { drawWinners.invoke(it) }, drawWinners::resume, clock, logger,
     )
 
     // Bukkit-facing
@@ -77,7 +76,7 @@ class ServiceModule(private val plugin: JavaPlugin) {
     val playerMenu = PlayerGiveawayMenu(listActive, enterGiveaway)
     val scheduleWizard = ScheduleWizard(scheduleGiveaway)
     val adminMenu = AdminGiveawayMenu(giveaways, cancelGiveaway, scheduleWizard, templates, startFromTemplate)
-    val giveawayCommand = GiveawayCommand(playerMenu, adminMenu, startFromTemplate)
+    val giveawayCommand = GiveawayCommand(playerMenu, adminMenu, startFromTemplate, GiveawayRecoveryCommand(journal, drawWinners, clock, logger))
 
     val nexusScheduler = NexusScheduler(plugin)
     val scheduler = BukkitTickScheduler(

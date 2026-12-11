@@ -9,12 +9,7 @@ import org.jetbrains.exposed.sql.upsert
 
 class ExposedWinnerRepository : WinnerRepository {
 
-    /**
-     * Upsert keeps re-inserts of the same composite PK idempotent — required
-     * for the resume-on-restart flow (REQ-011): if the server crashed after
-     * picking winners but before marking the giveaway COMPLETED, re-running
-     * the draw on the next boot must not throw.
-     */
+    /** Legacy adapter; draw orchestration writes winners through ExposedDrawJournal. */
     override fun insert(winner: Winner): Unit = transaction {
         WinnersTable.upsert {
             it[giveawayId] = winner.giveawayId.value.toString()

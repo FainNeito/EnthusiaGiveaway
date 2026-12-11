@@ -41,6 +41,28 @@ object WinnersTable : Table("giveaway_winner") {
     val playerUuid = varchar("player_uuid", 36)
     val drawnAt = timestamp("drawn_at")
 
-    /** Composite PK makes resume-on-restart winner persistence idempotent. */
+    /** Once selected, each winner is written atomically with the draw plan. */
+    override val primaryKey = PrimaryKey(giveawayId, playerUuid)
+}
+
+/** A marker distinguishes a committed zero-winner draw from a legacy interrupted draw. */
+object DrawPlansTable : Table("giveaway_draw_plan") {
+    val giveawayId = varchar("giveaway_id", 36) references GiveawaysTable.id
+    val winnerCount = integer("winner_count")
+    val plannedAt = timestamp("planned_at")
+    val legacyReviewedBy = varchar("legacy_reviewed_by", 40).nullable()
+    val legacyReference = varchar("legacy_reference", 120).nullable()
+
+    override val primaryKey = PrimaryKey(giveawayId)
+}
+
+object PrizeAttemptsTable : Table("giveaway_prize_attempt") {
+    val giveawayId = varchar("giveaway_id", 36) references DrawPlansTable.giveawayId
+    val playerUuid = varchar("player_uuid", 36)
+    val state = varchar("state", 32)
+    val changedAt = timestamp("changed_at")
+    val note = varchar("note", 120).nullable()
+    val reviewedBy = varchar("reviewed_by", 40).nullable()
+
     override val primaryKey = PrimaryKey(giveawayId, playerUuid)
 }

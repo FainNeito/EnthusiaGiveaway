@@ -15,7 +15,7 @@ class CancelGiveaway(
             return CancelResult.AlreadyFinal
         }
         val cancelled = g.transition(GiveawayState.CANCELLED)
-        giveaways.save(cancelled)
+        if (!giveaways.compareAndSetState(id, g.state, GiveawayState.CANCELLED)) return CancelResult.AlreadyFinal
         celebration.notifyCancellation(cancelled)
         return CancelResult.Cancelled
     }

@@ -8,6 +8,7 @@ import net.badgersmc.giveaway.domain.GiveawayId
 import net.badgersmc.giveaway.domain.GiveawayState
 import net.badgersmc.giveaway.domain.ports.Clock
 import net.badgersmc.giveaway.domain.ports.EntryRepository
+import net.badgersmc.giveaway.domain.ports.EntryReservation
 import net.badgersmc.giveaway.domain.ports.GiveawayRepository
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -58,11 +59,12 @@ class EnterGiveawayTest {
         val giveaways = mockk<GiveawayRepository> { every { findById(giveawayId) } returns giveaway }
         val clock = mockk<Clock> { every { now() } returns now }
         every { entries.hasEntered(giveawayId, playerId) } returns false
+        every { entries.insertWhileOpen(any()) } returns EntryReservation.ACCEPTED
 
         val result = EnterGiveaway(giveaways, entries, clock).invoke(giveawayId, playerId)
 
         assertIs<EnterResult.Success>(result)
-        verify(exactly = 1) { entries.insert(match { it.giveawayId == giveawayId && it.playerUuid == playerId && it.enteredAt == now }) }
+        verify(exactly = 1) { entries.insertWhileOpen(match { it.giveawayId == giveawayId && it.playerUuid == playerId && it.enteredAt == now }) }
     }
 
     @Test
@@ -76,7 +78,7 @@ class EnterGiveawayTest {
         val result = EnterGiveaway(giveaways, entries, clock).invoke(giveawayId, playerId)
 
         assertEquals(EnterResult.AlreadyEntered, result)
-        verify(exactly = 0) { entries.insert(any()) }
+        verify(exactly = 0) { entries.insertWhileOpen(any()) }
     }
 
     @Test

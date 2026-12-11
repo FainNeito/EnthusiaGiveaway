@@ -8,5 +8,6 @@ import net.badgersmc.giveaway.domain.GiveawayState
 interface GiveawayRepository {
     fun findById(id: GiveawayId): Giveaway?
     fun save(giveaway: Giveaway)
+    fun compareAndSetState(id: GiveawayId, expected: GiveawayState, next: GiveawayState): Boolean
     fun listByState(state: GiveawayState): List<Giveaway>
 }

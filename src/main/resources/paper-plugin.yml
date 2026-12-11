@@ -19,3 +19,6 @@ permissions:
   enthusiagiveaway.admin:
     description: Allows scheduling and cancelling giveaways.
     default: op
+  enthusiagiveaway.recovery:
+    description: Allows inspecting and reconciling interrupted draws.
+    default: op

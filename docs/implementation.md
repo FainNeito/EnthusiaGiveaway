@@ -184,7 +184,7 @@ Coordinator functions/classes for each user-visible action.
 
 1. `EnthusiaGiveawayPlugin.onEnable` wires Nexus, runs migrations.
 2. Calls `ResumeGiveawaysOnStartup()`:
-   - `DRAWING` rows → re-run draw step (idempotent because `Winner` PK is `(giveawayId, playerUuid)`).
+   - `DRAWING` rows → resume only a durable draw plan; old or ambiguous attempts are held for operator review.
    - `SCHEDULED` / `ACTIVE` rows → loaded into in-memory cache; scheduler picks them up on next tick.
 
 ## 5. Briefing contract for subagent dispatch
@@ -209,3 +209,27 @@ Semantic versioning. Start at `0.1.0`. Bump major on breaking public-API or DB s
 - Per-component code-level docs — owned by each component's own KDoc.
 - CI workflow YAML — owned by `tech-stack.md` §CI and the workflow file itself.
 - Webhook / Discord announcement — explicit non-goal in `tech-stack.md` §8.
+
+## Interrupted draw recovery
+
+Only a newly expired ACTIVE giveaway can select winners. The database commits the DRAWING state, a complete winner selection, and the initial attempt journal **in one transaction**. Startup keeps picking for genuinely expired ACTIVE giveaways, but uses a different entry point for DRAWING. There is no random selection in recovery.
+
+The journal is additive: `giveaway_draw_plan` and `giveaway_prize_attempt` are created without altering existing tables. A persisted zero-winner plan is distinct from an old DRAWING row without a plan. Old winners and entries are not rewritten.
+
+- **PENDING**: selection is committed and no dispatch was claimed. Startup can safely run this once. A durable **IN_FLIGHT** claim is written before the console is called, one winner per server tick.
+- **ACCEPTED_UNVERIFIED**: the console indicated the command was handled. That is **not** proof the winner got the item, currency, entitlement, or other configured effect. COMPLETED describes the draw lifecycle, not prize delivery.
+- **IN_FLIGHT / REVIEW_REQUIRED**: no automatic retry. The plugin cannot tell whether a command had a side effect before a crash or exception. A refused command and an unresolved winner name are also held for an operator.
+- **NOT_REQUIRED**: no prize command was configured.
+- **OPERATOR_RECONCILED**: an operator recorded external evidence; the plugin did not send or independently verify a prize.
+
+Use these from the server console or with `enthusiagiveaway.recovery` (operators by default, separate from normal giveaway administration):
+
+```text
+/giveaway recovery status <giveaway-uuid>
+/giveaway recovery resume <giveaway-uuid>
+/giveaway recovery reconcile <giveaway-uuid> <winner-uuid|legacy> <audit-reference>
+```
+
+Start with the giveaway ID in the startup warning. Preserve the database and downstream prize/command records, then compare winners and any real reward-system receipts. Do not infer eligibility from a partial legacy winner list or execute a prize just because its receipt could not be found. If evidence is insufficient, leave it held. A legacy acknowledgement is for the whole interrupted giveaway after independent reconciliation; it never picks winners, queues a command, or changes the stored winners. A new draw can acknowledge one ambiguous recipient at a time. The audit reference must be one short token, such as an incident or ticket ID; never paste commands, secrets, or personal details into it. Use **resume** to retry only known-unattempted work after a transient storage/scheduling failure; it will never replay an ambiguous/legacy attempt.
+
+For a production rollout, back up the SQLite database while the plugin is stopped and verify on a disposable server first. Never restore an earlier database alone after a command may have run: the receiving plugin's records must agree before reopening. Winner announcements are best effort, deliberately not replayed after durable close. Arbitrary console commands cannot deliver exactly once without an idempotent receiving API and a durable receipt; this design favors holding ambiguous attempts over double-dispatch.

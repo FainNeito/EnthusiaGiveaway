@@ -9,10 +9,11 @@ import org.bukkit.command.CommandSender
 import org.bukkit.command.TabExecutor
 import org.bukkit.entity.Player
 
-class GiveawayCommand(
+class GiveawayCommand internal constructor(
     private val playerMenu: PlayerGiveawayMenu,
     private val adminMenu: AdminGiveawayMenu,
     private val startFromTemplate: StartGiveawayFromTemplate,
+    private val recovery: GiveawayRecoveryCommand,
 ) : TabExecutor {
 
     override fun onCommand(
@@ -22,6 +23,8 @@ class GiveawayCommand(
         args: Array<out String>,
     ): Boolean {
         val sub = args.firstOrNull()?.lowercase()
+
+        if (sub == "recovery") return recovery.execute(sender, args)
 
         // Console template command (console always allowed, players need admin perm)
         if (sub == "template") {
@@ -78,8 +81,12 @@ class GiveawayCommand(
         alias: String,
         args: Array<out String>,
     ): List<String> = when {
-        args.size == 1 && sender.hasPermission("enthusiagiveaway.admin") ->
-            listOf("admin", "template").filter { it.startsWith(args[0], ignoreCase = true) }
+        args.size == 1 -> buildList {
+            if (sender.hasPermission("enthusiagiveaway.admin")) addAll(listOf("admin", "template"))
+            if (recovery.allowed(sender)) add("recovery")
+        }.filter { it.startsWith(args[0], ignoreCase = true) }
+        args.size == 2 && args[0].equals("recovery", ignoreCase = true) && recovery.allowed(sender) ->
+            listOf("status", "resume", "reconcile").filter { it.startsWith(args[1], ignoreCase = true) }
         args.size == 2 && args[0].equals("template", ignoreCase = true) ->
             startFromTemplate.templates.map { it.name }.filter { it.startsWith(args[1], ignoreCase = true) }
         else -> emptyList()
