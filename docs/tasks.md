@@ -217,7 +217,7 @@ Goal: an admin can schedule a giveaway via GUI wizard, see scheduled/active give
 - [x] **TDD-54** — RED: `ResumeGiveawaysOnStartup` handles DRAWING + ACTIVE rows
   References: REQ-011
   Tag: TDD
-  Description: Application test asserting: rows with state DRAWING get `DrawWinners` re-invoked (idempotent via composite PK on Winners); rows with state ACTIVE that are already past `endsAt` are drawn immediately; rows with state ACTIVE in the future are left alone.
+  Description: Application test asserting: DRAWING rows route only to the durable recovery handler; rows with state ACTIVE that are already past `endsAt` are drawn immediately; rows with state ACTIVE in the future are left alone.
   Evidence: ` `
 
 - [x] **TDD-55** — GREEN: `ResumeGiveawaysOnStartup` use case
@@ -316,3 +316,11 @@ Goal: when winners are drawn, the configured audience sees a styled chat broadca
 4. Task size ceiling: ~1500 tokens of full briefing. If larger, split.
 5. A task MUST be achievable by a single SPEAR cycle (`spec → prove → engine → arch → refine` for TDD; `spec → arch → refine` for DOC/INFRA).
 6. Mark state as work proceeds: `[~]` when entering `spec`; `[x]` only when `/spear:refine` has cleared state to `idle`.
+
+### Interrupted draw recovery (December 2026)
+
+- [x] Atomically commit expired giveaway state, winner selection, and prize-attempt journal.
+- [x] Recover only known unattempted prizes; fail closed on legacy and ambiguous records.
+- [x] Expose separate authorized recovery status and external reconciliation.
+- [x] Cover startup recovery and interruption around a real SQLite reopen with fake console dispatch.
+- [ ] Verify exact jar with matching Paper/Leaf and downstream prize receipt checks on an isolated server.

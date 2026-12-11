@@ -28,7 +28,7 @@ class MigrationsIntegrationTest {
             // After migration, no further DDL should be needed.
             transaction {
                 val pending = SchemaUtils.statementsRequiredToActualizeScheme(
-                    GiveawaysTable, EntriesTable, WinnersTable
+                    GiveawaysTable, EntriesTable, WinnersTable, DrawPlansTable, PrizeAttemptsTable
                 )
                 assertEquals(
                     emptyList(), pending,

@@ -20,6 +20,8 @@ object Migrations {
                 GiveawaysTable,
                 EntriesTable,
                 WinnersTable,
+                DrawPlansTable,
+                PrizeAttemptsTable,
             )
         }
     }

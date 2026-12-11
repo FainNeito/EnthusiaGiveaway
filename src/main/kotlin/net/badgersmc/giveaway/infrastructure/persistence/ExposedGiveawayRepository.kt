@@ -5,6 +5,8 @@ import net.badgersmc.giveaway.domain.GiveawayId
 import net.badgersmc.giveaway.domain.GiveawayState
 import net.badgersmc.giveaway.domain.ports.GiveawayRepository
 import org.jetbrains.exposed.sql.ResultRow
+import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.update
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.upsert
@@ -42,15 +44,22 @@ class ExposedGiveawayRepository : GiveawayRepository {
             .map { it.toGiveaway() }
     }
 
-    private fun ResultRow.toGiveaway(): Giveaway = Giveaway(
-        id = GiveawayId(UUID.fromString(this[GiveawaysTable.id])),
-        title = this[GiveawaysTable.title],
-        description = this[GiveawaysTable.description] ?: "",
-        command = this[GiveawaysTable.command],
-        scheduledAt = this[GiveawaysTable.scheduledAt],
-        endsAt = this[GiveawaysTable.endsAt],
-        maxWinners = this[GiveawaysTable.maxWinners],
-        state = GiveawayState.valueOf(this[GiveawaysTable.state]),
-        createdBy = UUID.fromString(this[GiveawaysTable.createdBy]),
-    )
+    override fun compareAndSetState(id: GiveawayId, expected: GiveawayState, next: GiveawayState): Boolean = transaction {
+        require(expected.canTransitionTo(next))
+        GiveawaysTable.update({ (GiveawaysTable.id eq id.value.toString()) and (GiveawaysTable.state eq expected.name) }) {
+            it[state] = next.name
+        } == 1
+    }
 }
+
+internal fun ResultRow.toGiveaway(): Giveaway = Giveaway(
+    id = GiveawayId(UUID.fromString(this[GiveawaysTable.id])),
+    title = this[GiveawaysTable.title],
+    description = this[GiveawaysTable.description] ?: "",
+    command = this[GiveawaysTable.command],
+    scheduledAt = this[GiveawaysTable.scheduledAt],
+    endsAt = this[GiveawaysTable.endsAt],
+    maxWinners = this[GiveawaysTable.maxWinners],
+    state = GiveawayState.valueOf(this[GiveawaysTable.state]),
+    createdBy = UUID.fromString(this[GiveawaysTable.createdBy]),
+)

@@ -31,8 +31,9 @@ Each requirement carries a stable ID. Tasks reference requirements by ID. New re
 ### REQ-007 — Draw winners on expiry
 **State-driven.** WHILE a giveaway is in state ACTIVE and the current time is greater than or equal to its `ends_at` timestamp THE SYSTEM SHALL transition the giveaway to state DRAWING and select up to `max_winners` distinct random winners from its entry set.
 
-### REQ-008 — Execute the configured command per winner
-**Event-driven.** WHEN winners are selected for a giveaway THE SYSTEM SHALL execute the giveaway's configured console command once per winner with PlaceholderAPI placeholders expanded against the winner's player context.
+### REQ-008 - Execute the configured command per winner
+**Event-driven.** WHEN the winner selection is durably committed THE SYSTEM SHALL claim each required prize attempt before submitting its configured console command once, with PlaceholderAPI expanded for the resolved winner.
+**Unwanted.** IF a console command is accepted THE SYSTEM SHALL NOT represent that result as proof of prize delivery.
 
 ### REQ-009 — Celebrate the winners in chat
 **Event-driven.** WHEN winners are announced THE SYSTEM SHALL broadcast a celebration message containing each winner's display name and pixel-art skin head to the configured audience (server-wide by default).
@@ -40,8 +41,9 @@ Each requirement carries a stable ID. Tasks reference requirements by ID. New re
 ### REQ-010 — Empty command guard
 **Unwanted.** IF a giveaway's configured console command is empty or blank THEN THE SYSTEM SHALL skip command execution, log a warning naming the giveaway, and still perform the winner announcement.
 
-### REQ-011 — Resume in-flight state after restart
-**State-driven.** WHILE the plugin is starting up THE SYSTEM SHALL load every giveaway whose state is SCHEDULED, ACTIVE, or DRAWING from the database and resume its lifecycle without losing entries.
+### REQ-011 - Resume in-flight state after restart
+**State-driven.** WHILE the plugin starts THE SYSTEM SHALL resume a journaled DRAWING giveaway using its committed winners only, dispatching only attempts proved unclaimed.
+**Unwanted.** IF a draw has no trusted attempt journal or a prize attempt may already have run THE SYSTEM SHALL preserve evidence, identify the affected giveaway and winner when available, and withhold replay for external reconciliation.
 
 ### REQ-012 — Fewer entries than max winners
 **Unwanted.** IF a giveaway's entry count at draw time is less than its `max_winners` THEN THE SYSTEM SHALL draw all available entries as winners and transition the giveaway to state COMPLETED.

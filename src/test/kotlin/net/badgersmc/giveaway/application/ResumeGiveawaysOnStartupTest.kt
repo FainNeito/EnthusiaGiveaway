@@ -8,6 +8,8 @@ import net.badgersmc.giveaway.domain.GiveawayId
 import net.badgersmc.giveaway.domain.GiveawayState
 import net.badgersmc.giveaway.domain.ports.Clock
 import net.badgersmc.giveaway.domain.ports.GiveawayRepository
+import net.badgersmc.giveaway.domain.ports.Logger
+import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
@@ -31,7 +33,7 @@ class ResumeGiveawaysOnStartupTest {
     )
 
     @Test
-    fun `dispatches draw for DRAWING rows and expired ACTIVE rows, leaves future ACTIVE alone`() {
+    fun `routes drawing to recovery only and expired active to selection only`() {
         val drawingExpired = g(GiveawayState.DRAWING, endsAtOffsetSeconds = -100)
         val activeExpired = g(GiveawayState.ACTIVE, endsAtOffsetSeconds = -10)
         val activeFuture = g(GiveawayState.ACTIVE, endsAtOffsetSeconds = +500)
@@ -45,12 +47,11 @@ class ResumeGiveawaysOnStartupTest {
         val draws = mutableListOf<GiveawayId>()
         val clock = mockk<Clock> { every { now() } returns now }
 
-        ResumeGiveawaysOnStartup(repo, { draws.add(it) }, clock).invoke()
+        val recovers = mutableListOf<GiveawayId>()
+        ResumeGiveawaysOnStartup(repo, { draws.add(it) }, { recovers.add(it) }, clock, mockk<Logger>(relaxed = true)).invoke()
 
-        assert(drawingExpired.id in draws)
-        assert(activeExpired.id in draws)
-        assert(activeFuture.id !in draws)
-        assert(scheduledFuture.id !in draws)
+        assertEquals(listOf(drawingExpired.id), recovers)
+        assertEquals(listOf(activeExpired.id), draws)
         verify(exactly = 0) { repo.listByState(GiveawayState.SCHEDULED) }
     }
 }
