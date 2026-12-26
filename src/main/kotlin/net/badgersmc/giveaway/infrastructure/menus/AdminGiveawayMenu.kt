@@ -30,7 +30,7 @@ class AdminGiveawayMenu(
 ) {
     fun open(player: Player) {
         val gui = ChestGui(6, "Giveaway Admin")
-        gui.setOnTopClick { it.isCancelled = true }
+        gui.blockItemInsertion()
         val pane = StaticPane(0, 0, 9, 6)
         val now = Instant.now()
         val rows = listOf(
@@ -112,7 +112,7 @@ class AdminGiveawayMenu(
 
     private fun openTemplates(player: Player) {
         val gui = ChestGui(3, "Start from Template")
-        gui.setOnTopClick { it.isCancelled = true }
+        gui.blockItemInsertion()
         val pane = StaticPane(0, 0, 9, 3)
 
         templates.take(9).forEachIndexed { index, t ->

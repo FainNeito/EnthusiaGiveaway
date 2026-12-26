@@ -60,7 +60,7 @@ class ScheduleWizard(private val scheduleGiveaway: ScheduleGiveaway) {
 
     private fun confirm(player: Player, title: String, durationSeconds: Long, command: String, winners: Int) {
         val gui = ChestGui(3, "Confirm Giveaway")
-        gui.setOnTopClick { it.isCancelled = true }
+        gui.blockItemInsertion()
         val pane = StaticPane(0, 0, 9, 3)
 
         val summary = ItemStack(Material.PAPER)
@@ -107,7 +107,7 @@ class ScheduleWizard(private val scheduleGiveaway: ScheduleGiveaway) {
 
     private fun anvilStep(prompt: String, initial: String, player: Player, onAccept: (String) -> Unit) {
         val gui = AnvilGui(prompt)
-        gui.setOnTopClick { it.isCancelled = true }
+        gui.blockItemInsertion()
         var current = initial
 
         val firstPane = StaticPane(0, 0, 1, 1)
